@@ -10,7 +10,7 @@ function relativeRect(element, origin) {
 }
 
 function placement(piece, shape, layout, n) {
-  const { board, tray, cols } = layout;
+  const { board, tray, cols, trayScale, trayPieceLift } = layout;
   const cell = board.width / n;
   if (piece.placed) return { ...target(shape, board, n), scale: cell / 100 };
   if (piece.board) return {
@@ -21,8 +21,8 @@ function placement(piece, shape, layout, n) {
   const slotWidth = tray.width / cols, slotHeight = tray.height / Math.ceil(n * n / cols);
   return {
     x: tray.x + (piece.slot % cols + 0.5) * slotWidth,
-    y: tray.y + (Math.floor(piece.slot / cols) + 0.5) * slotHeight,
-    scale: Math.min(slotWidth, slotHeight) * 0.67 / 100,
+    y: tray.y + (Math.floor(piece.slot / cols) + 0.5) * slotHeight - trayPieceLift,
+    scale: Math.min(slotWidth, slotHeight) * trayScale / 100,
   };
 }
 
@@ -31,26 +31,42 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
   const shapes = useMemo(() => createShapes(n), [n]);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const boardRef = useRef(null), trayRef = useRef(null), overlayRef = useRef(null);
+  const previewRef = useRef(null);
   const gesture = useRef(null);
+  const scrollFrame = useRef(0);
   const [layout, setLayout] = useState(null);
   const [drag, setDrag] = useState(null);
   const [front, setFront] = useState(null);
   const [lastPlaced, setLastPlaced] = useState(null);
+  const [previewId, setPreviewId] = useState(null);
+  const previewPiece = previewId === null ? null : pieces[previewId];
+  const previewShape = previewPiece ? shapes[previewPiece.id] : null;
   const placedCount = pieces.filter(p => p.placed).length;
 
   useLayoutEffect(() => {
     const measure = () => {
       const origin = overlayRef.current.getBoundingClientRect();
       const tray = trayRef.current;
-      const cols = Number(getComputedStyle(tray).getPropertyValue("--tray-cols")) || n;
-      setLayout({ board: relativeRect(boardRef.current, origin), tray: relativeRect(tray, origin), cols });
+      const style = getComputedStyle(tray);
+      const cols = Number(style.getPropertyValue("--tray-cols")) || n;
+      const mobile = style.getPropertyValue("--tray-mobile").trim() === "1";
+      setLayout({
+        board: relativeRect(boardRef.current, origin), tray: relativeRect(tray, origin),
+        cols, mobile, trayScale: mobile ? 0.70 : 0.67,
+        trayPieceLift: parseFloat(style.getPropertyValue("--tray-piece-lift")) || 0,
+      });
+      cancelAnimationFrame(scrollFrame.current);
+      scrollFrame.current = 0;
       gesture.current = null;
       setDrag(null);
     };
     measure();
     const observer = new ResizeObserver(measure);
     [boardRef.current, trayRef.current, overlayRef.current].forEach(el => observer.observe(el));
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(scrollFrame.current);
+    };
   }, [n]);
 
   useEffect(() => {
@@ -70,6 +86,10 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
     if (placed) setLastPlaced(piece.id);
     setPieces(current => current.map(p => p.id === piece.id ? { ...p, placed, angle, board: resting } : p));
   }, [layout, shapes, n, setPieces]);
+
+  function rotate(piece, pos = placement(piece, shapes[piece.id], layout, n)) {
+    commit(piece, pos, (piece.angle + 90) % 360);
+  }
 
   function start(e, piece, pos) {
     if (!e.isPrimary || e.button !== 0 || gesture.current || piece.placed) return;
@@ -95,7 +115,31 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
     const g = gesture.current;
     if (!g || g.pointer !== e.pointerId) return;
     const point = readMovement(e, g);
-    if (g.moved) setDrag(point);
+    if (!g.moved) return;
+    setDrag(point);
+    if (layout.mobile && e.pointerType === "touch") {
+      g.finger = { clientX: e.clientX, clientY: e.clientY };
+      if (!scrollFrame.current) scrollFrame.current = requestAnimationFrame(scrollWhileDragging);
+    }
+  }
+
+  function scrollWhileDragging() {
+    scrollFrame.current = 0;
+    const g = gesture.current;
+    if (!g?.finger) return;
+    const y = g.finger.clientY;
+    const edge = 56;
+    const board = boardRef.current.getBoundingClientRect();
+    const bottomEdge = window.innerHeight - edge;
+    const speed = y < edge
+      ? -Math.min(14, (edge - y) / 4, Math.max(0, 12 - board.top))
+      : Math.min(14, Math.max(0, y - bottomEdge) / 4, Math.max(0, board.bottom - window.innerHeight + 12));
+    if (!speed) return;
+    const before = window.scrollY;
+    window.scrollBy({ top: speed, behavior: "instant" });
+    if (window.scrollY === before) return;
+    setDrag(readMovement(g.finger, g));
+    scrollFrame.current = requestAnimationFrame(scrollWhileDragging);
   }
 
   function end(e) {
@@ -104,7 +148,7 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
     const piece = pieces[g.id], point = readMovement(e, g);
     if (g.moved) commit(piece, point, piece.angle);
     else if (performance.now() - g.started < 360) {
-      commit(piece, placement(piece, shapes[piece.id], layout, n), (piece.angle + 90) % 360);
+      rotate(piece);
     }
     cancel(e);
   }
@@ -112,6 +156,8 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
   function cancel(e) {
     if (gesture.current?.pointer !== e.pointerId) return;
     gesture.current = null;
+    cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = 0;
     setDrag(null);
     if (overlayRef.current.hasPointerCapture(e.pointerId)) overlayRef.current.releasePointerCapture(e.pointerId);
   }
@@ -120,7 +166,7 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
     if (gesture.current) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      commit(piece, pos, (piece.angle + 90) % 360);
+      rotate(piece, pos);
       return;
     }
     const step = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
@@ -135,7 +181,9 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
   }
 
   const order = [...pieces].sort((a, b) => Number(b.placed) - Number(a.placed) || Number(a.id === front) - Number(b.id === front));
-  return <div className="jg-surface" style={{ "--size": n, "--compact-cols": Math.ceil(n * n / (n === 3 ? 2 : 3)) }}>
+  const slots = [];
+  pieces.forEach(piece => { slots[piece.slot] = piece; });
+  return <div className="jg-surface" style={{ "--size": n }}>
     <section className="jg-panel jg-board-panel" aria-label="完成エリア">
       <div className="jg-panel-head"><h2><Icon name="grid" />完成エリア</h2>
         <div className="jg-count" aria-live="polite"><span className="jg-meter"><i style={{ width: (placedCount / (n * n) * 100) + "%" }}/></span><b>{placedCount}</b> / {n * n}</div>
@@ -150,7 +198,15 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
     <section className="jg-panel jg-tray-panel" aria-label="ピース置き場">
       <div className="jg-panel-head"><h2><Icon name="puzzle" />ピース置き場</h2><span className="jg-remaining">のこり {n * n - placedCount} 個</span></div>
       <div className="jg-tray" ref={trayRef}>
-        {Array.from({ length: n * n }, (_, i) => <i key={i} aria-hidden="true"/>)}
+        {Array.from({ length: n * n }, (_, i) => <div className="jg-slot" key={i}>
+          <i aria-hidden="true"/>
+          {slots[i] && <button type="button" className="jg-zoom" aria-label={`ピース ${slots[i].id + 1} の絵柄を拡大`}
+            onClick={() => {
+              if (gesture.current) return;
+              setPreviewId(slots[i].id);
+              previewRef.current.showModal();
+            }}><Icon name="zoom" size={17}/></button>}
+        </div>)}
       </div>
     </section>
     <svg ref={overlayRef} className="jg-overlay" onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onLostPointerCapture={cancel}>
@@ -175,6 +231,28 @@ export default function PuzzleSurface({ config, pieces, setPieces, guide, hint, 
         </g>;
       })}
     </svg>
+    <dialog ref={previewRef} className="jg-preview" aria-labelledby={uid + "preview"} onClose={() => setPreviewId(null)}>
+      <h2 id={uid + "preview"}>ピースの絵柄</h2>
+      {previewShape && <svg viewBox="-28 -28 156 156">
+        <g className="jg-preview-piece" transform={`rotate(${previewPiece.angle} 50 50)`}
+          role={previewPiece.placed ? "img" : "button"} tabIndex={previewPiece.placed ? undefined : 0}
+          aria-label={`ピース ${previewPiece.id + 1}、${previewPiece.angle}度`}
+          aria-describedby={previewPiece.placed ? undefined : uid + "rotate"}
+          onClick={previewPiece.placed ? undefined : () => rotate(previewPiece)}
+          onKeyDown={previewPiece.placed ? undefined : e => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            rotate(previewPiece);
+          }}>
+          <g clipPath={`url(#${uid}clip${previewShape.id})`}>
+            <use href={"#" + uid + "art"} x={-previewShape.col * 100} y={-previewShape.row * 100}/>
+          </g>
+          <path className="jg-piece-edge" d={previewShape.path} vectorEffect="non-scaling-stroke"/>
+        </g>
+      </svg>}
+      {previewPiece && !previewPiece.placed && <p id={uid + "rotate"}>ピースをタップで90度回転</p>}
+      <form method="dialog"><button type="submit" autoFocus>閉じる</button></form>
+    </dialog>
     <span className="jg-sr" id={uid + "keys"}>矢印キーで盤面に移動し、マスを選びます。Enterキーまたはスペースキーで回転します。</span>
   </div>;
 }

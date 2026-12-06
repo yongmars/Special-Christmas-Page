@@ -25,6 +25,7 @@ export default function Trial({ image, illustrationTitle, onWin }) {
     <div className="jg-app trial">
       {win ? <CompletedPicture image={image} title={illustrationTitle}>{replay}</CompletedPicture> : <>
       <p>ドラッグではめる　·　タップで90度回転</p>
+      <p className="jg-zoom-help">虫眼鏡ボタンでピースの絵柄を拡大</p>
       <PuzzleSurface
         config={{ size: 3, image, illustrationTitle }}
         pieces={pieces}

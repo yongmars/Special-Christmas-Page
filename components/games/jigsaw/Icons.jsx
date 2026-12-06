@@ -1,4 +1,5 @@
 const paths = {
+  zoom: <><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></>,
   back: <path d="m14 5-7 7 7 7" />,
   reset: <><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></>,
   bulb: <><path d="M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9ZM9.5 20h5M11 23h2" /></>,

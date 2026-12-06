@@ -135,6 +135,73 @@ async function jigsaw(page, touch) {
       type,
       touchPoints: p ? [{ ...p, id: 1, radiusX: 2, radiusY: 2 }] : [],
     });
+  const guide = page.getByRole("button", { name: /完成見本/ });
+  await guide.click();
+  assert.equal(await guide.getAttribute("aria-pressed"), "false");
+  await guide.click();
+  assert.equal(await guide.getAttribute("aria-pressed"), "true");
+  if (touch) {
+    const zoom = page.locator(".jg-zoom");
+    assert.equal(await zoom.count(), 9);
+    assert.deepEqual(await page.locator(".jg-tray").evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.gridTemplateColumns.split(" ").length, style.gridTemplateRows.split(" ").length];
+    }), [3, 3]);
+    assert.ok(await pieces.evaluateAll(nodes => nodes.every(el => {
+      const matrix = el.getScreenCTM();
+      return Math.hypot(matrix.a, matrix.b) * 100 >= 55;
+    })));
+    const piece = page.locator('.jg-piece[data-piece="0"]');
+    const open = page.getByRole("button", { name: "ピース 1 の絵柄を拡大" });
+    const preview = page.getByRole("dialog");
+    const rotate = preview.getByRole("button", { name: /ピース 1、/ });
+    const outline = rotate.locator(".jg-piece-edge");
+    const close = preview.getByRole("button", { name: "閉じる" });
+    const checkAngle = async angle => {
+      assert.equal(await piece.getAttribute("data-angle"), String(angle));
+      assert.equal(await rotate.getAttribute("transform"), `rotate(${angle} 50 50)`);
+      assert.ok(await outline.evaluate(path => {
+        const { x, y, width, height } = path.getBBox();
+        const svg = path.ownerSVGElement;
+        const frame = svg.viewBox.baseVal;
+        const transform = svg.getScreenCTM().inverse().multiply(path.getScreenCTM());
+        return [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].every(([px, py]) => {
+          const point = new DOMPoint(px, py).matrixTransform(transform);
+          return point.x >= frame.x && point.x <= frame.x + frame.width &&
+            point.y >= frame.y && point.y <= frame.y + frame.height;
+        });
+      }));
+    };
+    const initialAngle = Number(await piece.getAttribute("data-angle"));
+    await open.tap();
+    await checkAngle(initialAngle);
+    for (let angle = initialAngle; angle !== 90; angle = (angle + 90) % 360) await outline.tap();
+    await close.tap();
+    assert.equal(await piece.getAttribute("data-angle"), "90");
+    await open.tap();
+    await checkAngle(90);
+    const frame = await preview.locator("svg").boundingBox();
+    await page.touchscreen.tap(frame.x + 2, frame.y + 2);
+    await checkAngle(90);
+    await outline.tap();
+    await checkAngle(180);
+    assert.equal(await rotate.evaluate(el => getComputedStyle(el).outlineStyle), "none");
+    await close.tap();
+    assert.equal(await piece.getAttribute("data-angle"), "180");
+    await open.tap();
+    await checkAngle(180);
+    await close.focus();
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await rotate.evaluate(el => el.matches(":focus-visible")));
+    assert.equal(await rotate.evaluate(el => getComputedStyle(el).outlineStyle), "none");
+    assert.equal(await outline.evaluate(el => getComputedStyle(el).strokeWidth), "3px");
+    await page.keyboard.press("Enter");
+    await checkAngle(270);
+    await outline.tap();
+    await checkAngle(0);
+    await close.tap();
+    assert.equal(await piece.getAttribute("data-angle"), "0");
+  }
   for (let i = 0; i < 9; i++) {
     const piece = page.locator('[data-piece="' + i + '"]');
     const center = () =>
@@ -142,6 +209,12 @@ async function jigsaw(page, touch) {
         const p = new DOMPoint(50, 50).matrixTransform(g.getScreenCTM());
         return { x: p.x, y: p.y };
       });
+    if (touch) {
+      await piece.evaluate(el => {
+        const { y } = new DOMPoint(50, 50).matrixTransform(el.getScreenCTM());
+        if (y < 70 || y > innerHeight - 48) window.scrollBy(0, y - innerHeight * .75);
+      });
+    }
     for (
       let j = 0;
       j < 4 && Number(await piece.getAttribute("data-angle")) !== 0;
@@ -153,18 +226,32 @@ async function jigsaw(page, touch) {
         await finger("touchEnd");
       } else await page.mouse.click(p.x, p.y);
     }
-    const p = await center(),
-      dst = {
-        x: board.x + (((i % 3) + 0.5) * board.width) / 3,
-        y: board.y + ((Math.floor(i / 3) + 0.5) * board.height) / 3,
+    const destination = async () => {
+      const current = await page.locator(".jg-board").boundingBox();
+      return {
+        x: current.x + (((i % 3) + 0.5) * current.width) / 3,
+        y: current.y + ((Math.floor(i / 3) + 0.5) * current.height) / 3,
       };
+    };
+    const p = await center();
+    let dst = await destination();
     if (touch) {
       await finger("touchStart", p);
-      for (let j = 1; j <= 6; j++)
-        await finger("touchMove", {
-          x: p.x + ((dst.x - p.x) * j) / 6,
-          y: p.y + ((dst.y - p.y) * j) / 6,
-        });
+      if (dst.y < 30) {
+        await finger("touchMove", { x: dst.x, y: 14 });
+        await page.waitForFunction(() =>
+          document.querySelector(".jg-board").getBoundingClientRect().top >= 10 || scrollY === 0
+        );
+        await finger("touchMove", { x: dst.x, y: 75 });
+        dst = await destination();
+        await finger("touchMove", dst);
+      } else {
+        for (let j = 1; j <= 6; j++)
+          await finger("touchMove", {
+            x: p.x + ((dst.x - p.x) * j) / 6,
+            y: p.y + ((dst.y - p.y) * j) / 6,
+          });
+      }
       await finger("touchEnd");
     } else {
       await page.mouse.move(p.x, p.y);
@@ -402,6 +489,12 @@ try {
   await p.locator("summary").click();await p.locator('input[type="date"]').fill("2026-12-06");
   await p.getByRole("button",{name:"日付を適用"}).click();await p.getByRole("button",{name:"試遊する"}).waitFor();
   await p.close();
+  const narrow = { width: 320, height: 568 };
+  const phone = await browser.newPage({ ...devices["Pixel 7"], viewport: narrow, screen: narrow });
+  await phone.goto(url("/games/jigsaw", "2026-12-06"));
+  await phone.getByRole("button", { name: "試遊する" }).click();
+  await jigsaw(phone, true);
+  await phone.close();
   console.log("Dates, downloads, progress, touch controls: OK");
 } finally {
   await browser.close();
