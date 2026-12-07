@@ -93,12 +93,17 @@ async function memory(page) {
   assert.equal(previews, 8);
 }
 async function slide(page, n) {
+  const artFile = n === 4 ? "christmas-duo-4x4.webp" : "christmas-gifts.webp";
   await page.getByRole("combobox").last().selectOption(String(n));
   const board = page.locator(".slide-board");
   await page.waitForFunction(
     (n) => document.querySelectorAll(".slide-board button").length === n * n,
     n,
   );
+  const tileArt = await board.locator("button:not(.blank)").first().evaluate(
+    (tile) => tile.style.backgroundImage,
+  );
+  assert.ok(tileArt.includes(artFile));
   const readTiles = () => board.getByRole("button").evaluateAll(els =>
     els.map(b => b.classList.contains("blank") ? els.length - 1 : Number(b.getAttribute("aria-label").split(" ")[1]) - 1));
   const seq = await readTiles();
@@ -106,8 +111,10 @@ async function slide(page, n) {
   await page.getByRole("button", {name:"リセット",exact:true}).click();
   assert.deepEqual(await readTiles(), seq);
   await page.getByRole("button", {name:"完成図を見る"}).click();
-  await page.locator(".guide-image").waitFor();
-  await page.locator(".guide-image").waitFor({state:"hidden",timeout:6000});
+  const guide = page.locator(".guide-image");
+  assert.ok(await guide.evaluate((img, file) => new URL(img.src).pathname.endsWith("/" + file), artFile));
+  await guide.evaluate((img) => img.decode());
+  await guide.waitFor({state:"hidden",timeout:6000});
   assert.deepEqual(await readTiles(), seq);
   for (const v of solution(seq, n))
     await board
@@ -115,7 +122,13 @@ async function slide(page, n) {
       .click();
   assert.match(await page.locator(".game-stat").innerText(), /完成/);
   assert.match(await page.locator(".game-stat").innerText(), /ベスト記録 \d+ 手/);
-  await page.waitForFunction(() => document.querySelector(".slide-result img")?.naturalWidth === 1254);
+  const result = page.locator(".slide-result img");
+  assert.ok(await result.evaluate((img, file) => new URL(img.src).pathname.endsWith("/" + file), artFile));
+  await result.evaluate((img) => img.decode());
+  assert.deepEqual(
+    await result.evaluate((img) => [img.naturalWidth, img.naturalHeight]),
+    n === 4 ? [1152, 1152] : [1254, 1254],
+  );
   await page.getByRole("button", {name:"もう一度あそぶ"}).click();
   await board.waitFor();
 }
@@ -390,13 +403,13 @@ try {
       await p.getByText("画像を保存").nth(i).click();
       assert.equal((await download).suggestedFilename(), file);
     }
-    for (const [id, fn] of [
-      ["memory", memory],
-      ["slide", (page) => slide(page, 3)],
-      ["jigsaw", (page) => jigsaw(page, name !== "desktop")],
+    for (const [day, id, fn] of [
+      [3, "memory", memory],
+      [10, "slide", (page) => slide(page, 3)],
+      [6, "jigsaw", (page) => jigsaw(page, name !== "desktop")],
     ]) {
-      await p.goto(url("/games/" + id));
-      await p.getByRole("button", { name: "試遊する" }).click();
+      await p.goto(url("/calendar"));
+      await p.getByRole("link", { name: new RegExp("^12月" + day + "日・") }).click();
       await fn(p);
       if (id === "slide" && name === "desktop") await slide(p, 4);
       console.log(name, id, "cleared");
@@ -423,8 +436,8 @@ try {
     assert.equal(await reward.count(), 0);
     for (const selector of [".lights", ".wreath", ".new-present"])
       await p.locator(selector).waitFor();
-    await p.goto(url("/calendar/13", "2026-12-13"));
-    await p.getByRole("link", { name: "ゲームの入口へ" }).click();
+    await p.goto(url("/calendar", "2026-12-13"));
+    await p.getByRole("link", { name: /^12月13日・/ }).click();
     await p.getByRole("button", { name: "試遊する" }).click();
     await playSorting(p, name !== "desktop");
     await p.getByRole("button", { name: "もう一度あそぶ" }).click();
@@ -459,8 +472,7 @@ try {
   assert.equal(await legacy.locator(".reward-notice").count(),0);
   assert.equal(await legacy.locator(".door.opened").count(),2);
   await legacy.goto(url("/games/slide"));
-  await legacy.getByRole("button",{name:"試遊する"}).click();
-  assert.match(await legacy.locator(".game-stat").innerText(), /ベスト記録 5 手/);
+  await legacy.locator(".game-stat").filter({ hasText: "ベスト記録 5 手" }).waitFor();
   await legacy.close();
   for (const [date, count] of [
     ["2026-11-29", 0],
@@ -481,18 +493,17 @@ try {
   const p = await browser.newPage();
   for(let day=1;day<=25;day++){
     await p.goto(url("/calendar/"+day));
-    await p.locator(".content-card h1").waitFor();
+    await p.locator("main h1").waitFor();
     assert.ok(await p.locator(".content-card img").evaluateAll(async imgs => {await Promise.all(imgs.map(img => img.decode()));return imgs.every(img => img.naturalWidth>0)}));
   }
   await p.goto(url("/games/jigsaw","2026-12-05"));
-  assert.equal(await p.getByRole("button",{name:"試遊する"}).count(),0);
+  assert.equal(await p.locator(".jg-board").count(),0);
   await p.locator("summary").click();await p.locator('input[type="date"]').fill("2026-12-06");
-  await p.getByRole("button",{name:"日付を適用"}).click();await p.getByRole("button",{name:"試遊する"}).waitFor();
+  await p.getByRole("button",{name:"日付を適用"}).click();await p.locator(".jg-piece").first().waitFor();
   await p.close();
   const narrow = { width: 320, height: 568 };
   const phone = await browser.newPage({ ...devices["Pixel 7"], viewport: narrow, screen: narrow });
   await phone.goto(url("/games/jigsaw", "2026-12-06"));
-  await phone.getByRole("button", { name: "試遊する" }).click();
   await jigsaw(phone, true);
   await phone.close();
   console.log("Dates, downloads, progress, touch controls: OK");

@@ -98,7 +98,11 @@
     },
     "intro": "空白のとなりのピースをタップして、ノクトとルクスのクリスマスの絵を完成させよう。",
     "illustrationTitle": "クリスマスの猫耳少年たちと贈り物",
-    "image": "christmas-gifts.webp"
+    "image": "christmas-gifts.webp",
+    "hardArt": {
+      "file": "christmas-duo-4x4.webp",
+      "alt": "ノクトとルクスの華やかクリスマスデュオ"
+    }
   },
   {
     "id": "sorting",

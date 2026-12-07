@@ -16,7 +16,7 @@ function CalendarApp({ days }: { days: Day[] }) {
     return () => window.removeEventListener("refresh-season-date", refresh);
   }, []);
   const date = tokyoDate(now);
-  const doors = days.map(d => {
+  const doors: Context["doors"] = days.map(d => {
     const game = d.kind === "game" ? games.find(g => g.id === d.gameId) : undefined;
     const releaseDate = game?.releaseDate ?? d.releaseDate!;
     return { day: d.day, tone: doorTone(d), gameId: game?.id, releaseDate, available: date >= releaseDate };

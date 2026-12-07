@@ -68,17 +68,21 @@ if (process.argv[2] === "serve") {
       .waitFor({ timeout: 12000 });
     assert.equal(await p.locator("a.door").count(), 1);
     assert.equal((await get("/art/1/winter-night.png")).status, 200);
-    for (const [day, id] of [
-      [3, "memory"], [6, "jigsaw"], [10, "slide"], [13, "sorting"], [21, "delivery"],
+    for (const [day, id, gameContent] of [
+      [3, "memory", /class="memory-board"/],
+      [6, "jigsaw", /class="jg-board"/],
+      [10, "slide", /class="slide-board"/],
+      [13, "sorting", /class="sort-game"/],
+      [21, "delivery", /class="dl-menu"/],
     ]) {
       await clock("2026-12-" + String(day - 1).padStart(2, "0") + "T23:59:55");
       assert.match(await body("/games/" + id), /に公開します/);
+      assert.doesNotMatch(await body("/calendar/" + day), gameContent);
       await clock("2026-12-" + String(day).padStart(2, "0") + "T00:00:00");
-      assert.match(await body("/games/" + id), id === "delivery" ? /難易度を選ぶ/ : /あそぶ/);
-      assert.match(await body("/calendar/" + day), /ゲームの入口へ/);
+      assert.match(await body("/games/" + id), gameContent);
+      assert.match(await body("/calendar/" + day), gameContent);
     }
     assert.match(await body("/calendar/20"), /クリスマス4コマ/);
-    assert.doesNotMatch(await body("/calendar/20"), /ゲームの入口へ/);
     assert.equal((await get("/art/6/christmas-market.webp")).status,200);
     await clock("2026-12-23T23:00:00");
     assert.doesNotMatch(await body("/calendar/24"), /ノクトとルクスのクリスマスプレゼント交換/);

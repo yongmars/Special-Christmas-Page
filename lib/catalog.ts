@@ -56,6 +56,7 @@ export function artFiles(day: Day, preview: boolean): string[] {
     if (preview || g.status === "ready")
       return [
         g.image,
+        g.hardArt?.file,
         g.backFile,
         ...(g.faces || []).map((f) => f.file),
       ].filter((f): f is string => !!f);

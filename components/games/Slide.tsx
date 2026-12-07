@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { neighbors, shuffle, solved } from "@/lib/slide";
 import { useProgress } from "@/lib/progress";
+import type { Art } from "@/lib/types";
 
-type SlideProps = { image: string; title: string; preview: boolean; onWin: () => void };
+type SlideProps = { art: Art; hardArt?: Art; preview: boolean; onWin: () => void };
 
-export function Slide({ image, title, preview, onWin }: SlideProps) {
+export function Slide({ art, hardArt, preview, onWin }: SlideProps) {
   const [n, setSize] = useState(3);
+  const { file: image, alt: title } = n === 4 && hardArt ? hardArt : art;
   const [initial, setInitial] = useState<number[]>([]);
   const [board, setBoard] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);

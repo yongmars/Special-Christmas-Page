@@ -1,5 +1,4 @@
 import { Link } from "@/lib/navigation";
-import { useState } from "react";
 import { asset, Context, Game, GameId, url } from "@/lib/types";
 import { Heading } from "./Calendar";
 import { Icon } from "./Icon";
@@ -56,7 +55,6 @@ export function GameDetail({
   g: Game;
   onClear: (id: GameId) => void;
 }) {
-  const [playing, play] = useState(false);
   const day = ctx.doors.find((d) => d.gameId === g.id)!.day;
   const image = (f: string) => asset(ctx, day, f);
   const active =
@@ -75,30 +73,29 @@ export function GameDetail({
       <h1>{g.title}</h1>
       <p>{g.intro}</p>
       {active ? (
-        playing ? (
-          <>
-            {g.id === "memory" && (
-              <Memory
-                faces={g.faces!.map((f) => ({
-                  ...f,
-                  file: f.file ? image(f.file) : "",
-                }))}
-                backFile={g.backFile ? image(g.backFile) : undefined}
-                onWin={() => onClear(g.id)}
-              />
-            )}
-            {g.id === "slide" && (
-              <Slide image={image(g.image!)} title={g.illustrationTitle ?? g.title} preview={ctx.preview} onWin={() => onClear(g.id)} />
-            )}
-            {g.id === "jigsaw" && (
-              <Trial image={image(g.image!)} illustrationTitle={g.illustrationTitle ?? g.title} onWin={() => onClear(g.id)} />
-            )}
-          </>
-        ) : (
-          <button className="action green" onClick={() => play(true)}>
-            {ctx.preview ? "試遊する" : "あそぶ"}
-          </button>
-        )
+        <>
+          {g.id === "memory" && (
+            <Memory
+              faces={g.faces!.map((f) => ({
+                ...f,
+                file: f.file ? image(f.file) : "",
+              }))}
+              backFile={g.backFile ? image(g.backFile) : undefined}
+              onWin={() => onClear(g.id)}
+            />
+          )}
+          {g.id === "slide" && (
+            <Slide
+              art={{ file: image(g.image!), alt: g.illustrationTitle ?? g.title }}
+              hardArt={g.hardArt && { ...g.hardArt, file: image(g.hardArt.file) }}
+              preview={ctx.preview}
+              onWin={() => onClear(g.id)}
+            />
+          )}
+          {g.id === "jigsaw" && (
+            <Trial image={image(g.image!)} illustrationTitle={g.illustrationTitle ?? g.title} onWin={() => onClear(g.id)} />
+          )}
+        </>
       ) : (
         <div className="notice">
           <Icon name={ctx.date < g.releaseDate ? "lock" : "game"} />

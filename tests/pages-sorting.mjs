@@ -20,8 +20,8 @@ try {
   await page.getByText(/0時（日本時間）に公開します/).waitFor();
   assert.equal(await page.getByRole("button", { name: "あそぶ" }).count(), 0);
   await page.clock.setFixedTime(new Date("2026-12-13T00:00:00+09:00"));
-  await page.goto(base + "/calendar/13/");
-  await page.getByRole("link", { name: "ゲームの入口へ" }).click();
+  await page.goto(base + "/calendar/");
+  await page.getByRole("link", { name: /^12月13日・/ }).click();
   const trials = [
     { wrong: [0, 6], deadlineTap: [3], timeout: [14], checkPause: true }, // 11, no reward
     { wrong: [2, 7, 12] }, // 12, first reward

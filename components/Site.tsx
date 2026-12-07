@@ -178,6 +178,9 @@ export function Site({
   }, [ctx.preview, ctx.now, router]);
   const home = section === "home",
     calendar = section === "calendar";
+  const shownGame = entry?.kind === "game"
+    ? games.find((g) => g.id === entry.gameId)
+    : game;
   return (
     <>
       <header className="topbar">
@@ -231,9 +234,9 @@ export function Site({
         {(home || (calendar && !day)) && (
           <Calendar ctx={ctx} opened={p.state.opened} />
         )}
-        {day > 0 &&
+        {day > 0 && entry?.kind !== "game" &&
           (entry ? (
-            <Content key={entry.day} ctx={ctx} entry={entry} games={games} />
+            <Content key={entry.day} ctx={ctx} entry={entry} />
           ) : (
             <section className="paper">
               <span className="heading-icon">
@@ -256,8 +259,8 @@ export function Site({
         {(home || (section === "games" && !game)) && (
           <Games ctx={ctx} games={games} />
         )}
-        {game && (
-          <GameDetail key={game.id} ctx={ctx} g={game} onClear={p.clear} />
+        {shownGame && (
+          <GameDetail key={shownGame.id} ctx={ctx} g={shownGame} onClear={p.clear} />
         )}
       </main>
       <footer>

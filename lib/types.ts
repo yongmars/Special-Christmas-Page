@@ -44,6 +44,7 @@ export type Game = {
   intro: string;
   image?: string;
   illustrationTitle?: string;
+  hardArt?: Art;
   faces?: Face[];
   backFile?: string;
 };

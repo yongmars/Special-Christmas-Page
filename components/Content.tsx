@@ -1,6 +1,6 @@
 import { Link } from "@/lib/navigation";
 import { useRef } from "react";
-import { Context, Day, Game, Line, asset, kindNames, url } from "@/lib/types";
+import { Context, Day, Line, asset, kindNames, url } from "@/lib/types";
 import { useProgress } from "@/lib/progress";
 import chars from "@/content/characters.json";
 import { Character } from "./Character";
@@ -48,17 +48,13 @@ function PictureBook({ ctx, entry }: { ctx: Context; entry: Extract<Day, { kind:
 export function Content({
   ctx,
   entry,
-  games,
 }: {
   ctx: Context;
-  entry: Day;
-  games: Game[];
+  entry: Exclude<Day, { kind: "game" }>;
 }) {
   const progress = useProgress(ctx.preview);
   const choice = entry.kind === "quiz" ? progress.state.quizAnswers[entry.id]?.lastChoice ?? null : null;
   const book = entry.kind === "story" || entry.kind === "illustration";
-  const game =
-    entry.kind === "game" ? games.find((g) => g.id === entry.gameId) : null;
   return (
     <article className="paper content-card">
       <div className="eyebrow">
@@ -115,18 +111,6 @@ export function Content({
       )}
       {entry.kind === "chat" && (
         <Dialogue lines={entry.lines} />
-      )}
-      {game && (
-        <>
-          <p>{game.intro}</p>
-          <Link
-            prefetch={false}
-            className="action green"
-            href={url(ctx, game.href)}
-          >
-            ゲームの入口へ
-          </Link>
-        </>
       )}
       <Link prefetch={false} className="backlink" href={url(ctx, "/calendar")}>
         カレンダーにもどる

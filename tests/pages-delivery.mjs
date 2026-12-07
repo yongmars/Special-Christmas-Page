@@ -51,10 +51,10 @@ try {
     await page.goto(game + "?date=2026-12-25");
     await page.getByText(/0時（日本時間）に公開します/).waitFor();
     await page.clock.setFixedTime(new Date("2026-12-21T00:00:00+09:00"));
-    await page.goto(base + "/calendar/21/");
-    await page.getByRole("link", { name: "ゲームの入口へ" }).click();
-    assert.ok(await button(/むずかしい/).isDisabled());
+    await page.goto(base + "/calendar/");
+    await page.getByRole("link", { name: /^12月21日・/ }).click();
     await page.locator(".dl-game").screenshot({ path: output + "/menu-" + Number(mobile) + ".png" });
+    assert.ok(await button(/むずかしい/).isDisabled());
     // Keep unrelated rewards present to catch overwrites and verify all overlays together.
     await page.evaluate(k => {
       const p = JSON.parse(localStorage.getItem(k)); p.clears = ["sorting","slide","memory","jigsaw"];

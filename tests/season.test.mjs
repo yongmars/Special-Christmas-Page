@@ -34,6 +34,7 @@ test("25日分の登録、画像、クイズ、ゲーム日付を検証", async 
       .map((a) => a.file);
     if (d.video) files.push(d.video);
     if (g?.image) files.push(g.image);
+    if (g?.hardArt) files.push(g.hardArt.file);
     if (g?.backFile) files.push(g.backFile);
     if (g?.id === "memory") {
       const fronts = g.faces.map((face) => face.file);
