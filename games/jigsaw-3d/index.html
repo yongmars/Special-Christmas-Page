@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>クリスマス3Dパズル ～お菓子の家をつくろう！～</title>
+  <style>
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #2b211e;
+      --ink-soft: #4e5b61;
+      --xmas-red: #c92a2a;
+      --xmas-red-dark: #9a1b1b;
+      --xmas-red-light: #e04141;
+      --pine: #1b5e3c;
+      --pine-dark: #13442b;
+      --gold: #d4a017;
+      --gold-light: #f2c95b;
+      --ivory: #fffaf2;
+      --ivory-panel: rgba(255, 250, 242, 0.93);
+      --sky-pale: #d8eef9;
+      --border-warm: rgba(154, 27, 27, 0.16);
+      --border-gold: rgba(212, 160, 23, 0.42);
+      --shadow-soft: 0 8px 24px rgba(32, 48, 62, 0.14);
+      --font-ui: 'VarelaRound', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--sky-pale);
+      font-family: var(--font-ui);
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    .ui-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .ui-layer.hidden,
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: clamp(18px, 3.8vh, 38px) 20px clamp(24px, 4.8vh, 44px);
+      background: linear-gradient(
+        180deg,
+        rgba(216, 238, 249, 0.72) 0%,
+        rgba(255, 250, 242, 0.06) 36%,
+        rgba(255, 250, 242, 0.06) 66%,
+        rgba(255, 250, 242, 0.78) 100%
+      );
+    }
+
+    .title-header {
+      text-align: center;
+      max-width: 600px;
+    }
+
+    .title-badge {
+      display: inline-block;
+      padding: 5px 16px;
+      border-radius: 999px;
+      background: var(--pine);
+      border: 1.5px solid var(--gold-light);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+      box-shadow: 0 3px 10px rgba(27, 94, 60, 0.28);
+    }
+
+    .title-main {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 46px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--xmas-red);
+      text-shadow: 0 3px 0 #ffffff, 0 6px 18px rgba(43, 33, 30, 0.16);
+      line-height: 1.18;
+    }
+
+    .title-subtitle {
+      margin: 6px 0 0;
+      font-size: clamp(17px, 2.8vw, 24px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--pine);
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    .title-sub {
+      margin: 8px 0 0;
+      font-size: clamp(12px, 1.9vw, 15px);
+      color: var(--ink-soft);
+      font-weight: 600;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.92);
+    }
+
+    .title-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 2.5px solid var(--gold-light);
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--xmas-red-light) 0%, var(--xmas-red) 100%);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: clamp(16px, 2.4vw, 20px);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 14px 42px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 var(--xmas-red-dark), 0 12px 24px rgba(154, 27, 27, 0.30);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.05);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 var(--xmas-red-dark), 0 15px 26px rgba(154, 27, 27, 0.34);
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 var(--xmas-red-dark), 0 6px 12px rgba(154, 27, 27, 0.26);
+    }
+
+    .title-tip {
+      font-size: 12px;
+      color: var(--ink-soft);
+      background: rgba(255, 250, 242, 0.88);
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-gold);
+    }
+
+    /* Gameplay & Showcase HUD */
+    #hud-overlay {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(10px, 2vw, 18px);
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-progress-card {
+      pointer-events: auto;
+      background: var(--ivory-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 9px 14px;
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(8px);
+      min-width: 152px;
+    }
+
+    .hud-progress-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .hud-count {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--xmas-red);
+    }
+
+    .progress-track {
+      margin-top: 6px;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(27, 94, 60, 0.14);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pine) 0%, var(--gold) 55%, var(--xmas-red) 100%);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hud-top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1.5px solid var(--border-gold);
+      border-radius: 14px;
+      background: var(--ivory-panel);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 13px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(32, 48, 62, 0.10);
+      backdrop-filter: blur(8px);
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud-btn.active {
+      background: var(--pine);
+      border-color: var(--pine-dark);
+      color: #ffffff;
+    }
+
+    .hud-btn.accent {
+      background: var(--xmas-red);
+      border-color: var(--xmas-red-dark);
+      color: #ffffff;
+    }
+
+    /* Reference Preview Floating Card */
+    #ref-panel {
+      position: absolute;
+      top: 74px;
+      right: clamp(10px, 2vw, 18px);
+      width: clamp(148px, 22vw, 206px);
+      background: var(--ivory-panel);
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      box-shadow: 0 12px 28px rgba(32, 48, 62, 0.18);
+      overflow: hidden;
+      pointer-events: auto;
+      z-index: 15;
+    }
+
+    .ref-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: rgba(201, 42, 42, 0.10);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--xmas-red);
+    }
+
+    .ref-close {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1;
+      padding: 2px 5px;
+      cursor: pointer;
+    }
+
+    #ref-canvas {
+      display: block;
+      width: 100%;
+      height: clamp(148px, 22vw, 200px);
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .ref-footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--ink-soft);
+      padding: 4px 6px 6px;
+      background: rgba(255, 250, 242, 0.85);
+    }
+
+    /* Proximity / Snap Toast */
+    #status-toast {
+      position: absolute;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(43, 33, 30, 0.88);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 16px;
+      border-radius: 999px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #status-toast.snap-glow {
+      background: linear-gradient(90deg, var(--pine) 0%, var(--xmas-red) 100%);
+      border: 1px solid var(--gold-light);
+    }
+
+    /* Bottom Controls Area */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    #piece-controls {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--ivory-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 18px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(10px);
+      max-width: 100%;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      background: rgba(27, 94, 60, 0.10);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink-soft);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: var(--pine);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(27, 94, 60, 0.28);
+    }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 24px;
+      background: var(--border-warm);
+      margin: 0 2px;
+    }
+
+    .rot-btn {
+      appearance: none;
+      border: 1.5px solid var(--border-warm);
+      border-radius: 11px;
+      background: #ffffff;
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 10px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .rot-btn:hover {
+      background: #fff4e8;
+      border-color: var(--gold);
+    }
+
+    .rot-btn:active {
+      transform: scale(0.95);
+    }
+
+    .controls-hint {
+      font-size: 12px;
+      color: var(--ink-soft);
+      background: rgba(255, 250, 242, 0.88);
+      border: 1px solid var(--border-gold);
+      padding: 5px 14px;
+      border-radius: 999px;
+      text-align: center;
+      max-width: 92vw;
+    }
+
+    /* Showcase Mode Banner & Bar */
+    #showcase-banner {
+      background: linear-gradient(90deg, var(--xmas-red) 0%, #d93829 50%, var(--pine) 100%);
+      color: #ffffff;
+      border: 2px solid var(--gold-light);
+      border-radius: 20px;
+      padding: 10px 22px;
+      font-size: clamp(14px, 2.2vw, 18px);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      box-shadow: 0 8px 22px rgba(154, 27, 27, 0.28);
+      text-align: center;
+      line-height: 1.35;
+      pointer-events: auto;
+    }
+
+    .showcase-banner-sub {
+      display: block;
+      font-size: clamp(13px, 2vw, 16px);
+      color: #fff3c4;
+      letter-spacing: 0.08em;
+    }
+
+    #showcase-controls {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      background: var(--ivory-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 18px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(10px);
+    }
+
+    #back-to-games {
+      position: absolute;
+      z-index: 20;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: max(12px, env(safe-area-inset-left));
+      text-decoration: none;
+    }
+
+    #game-container:has(#btn-show-ui:not(.hidden)) #back-to-games {
+      display: none;
+    }
+
+    @media (max-width: 700px) {
+      #back-to-games {
+        bottom: auto;
+        top: 45%;
+      }
+    }
+
+    #btn-show-ui {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    @media (max-width: 640px) {
+      .hud-progress-card {
+        min-width: 124px;
+        padding: 7px 10px;
+      }
+      .hud-count {
+        font-size: 16px;
+      }
+      .hud-btn {
+        font-size: 12px;
+        padding: 8px 10px;
+      }
+      .controls-hint {
+        font-size: 11px;
+        padding: 4px 10px;
+      }
+      #ref-panel {
+        top: 66px;
+        width: 146px;
+      }
+      #ref-canvas {
+        height: 146px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Title Screen Overlay -->
+    <div id="title-overlay" class="ui-layer">
+      <div class="title-header">
+        <div class="title-badge">クリスマス特別イベント</div>
+        <h1 class="title-main">クリスマス3Dパズル</h1>
+        <p class="title-subtitle">～お菓子の家をつくろう！～</p>
+        <p class="title-sub">12個の立体ピースを組み合わせて、お菓子の家とツリーのフィギュアを完成させよう</p>
+      </div>
+      <div class="title-actions">
+        <p id="game-error" class="hidden" role="alert"></p>
+        <button id="btn-start" disabled class="btn-primary" type="button">パズルをはじめる</button>
+        <div class="title-tip">PC・スマートフォン対応 ／ 360°自由視点</div>
+      </div>
+    </div>
+
+    <!-- Gameplay & Showcase HUD -->
+    <div id="hud-overlay" class="ui-layer hidden">
+      <div class="hud-top">
+        <div id="progress-card" class="hud-progress-card">
+          <div class="hud-progress-row">
+            <span class="hud-label">完成ピース数</span>
+            <span id="hud-count" class="hud-count">0 / 12</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div id="showcase-banner" class="hidden">
+          完成おめでとう！
+          <span class="showcase-banner-sub">✨ Merry Christmas！ ✨</span>
+        </div>
+
+        <div class="hud-top-actions">
+          <button id="btn-ref" class="hud-btn" type="button">完成見本</button>
+          <button id="btn-guide" class="hud-btn active" type="button">ガイド</button>
+          <button id="btn-reset" class="hud-btn" type="button">リセット</button>
+          <button id="btn-cam-reset" class="hud-btn" type="button">視点リセット</button>
+          <button id="btn-mute" class="hud-btn" type="button">BGM ON</button>
+        </div>
+      </div>
+
+      <!-- Status / Snap Hint Toast -->
+      <div id="status-toast" class="hidden"></div>
+
+      <!-- Reference Preview Floating Window -->
+      <div id="ref-panel" class="hidden">
+        <div class="ref-header">
+          <span>完成見本</span>
+          <button id="btn-ref-close" class="ref-close" type="button" aria-label="閉じる">×</button>
+        </div>
+        <canvas id="ref-canvas"></canvas>
+        <div class="ref-footer">ドラッグで360°回転</div>
+      </div>
+
+      <div class="hud-bottom">
+        <!-- Piece Manipulation Bar (shown while playing & piece selected) -->
+        <div id="piece-controls" class="hidden">
+          <div class="mode-group">
+            <button id="btn-mode-move" class="mode-btn active" type="button">移動</button>
+            <button id="btn-mode-rotate" class="mode-btn" type="button">回転</button>
+          </div>
+          <div class="ctrl-divider"></div>
+          <button id="btn-rot-y" class="rot-btn" type="button">↻ 横90°</button>
+          <button id="btn-rot-x" class="rot-btn" type="button">↕ 縦90°</button>
+          <button id="btn-rot-z" class="rot-btn" type="button">↺ 傾け90°</button>
+        </div>
+
+        <!-- Showcase Mode Bar -->
+        <div id="showcase-controls" class="hidden">
+          <button id="btn-auto-spin" class="hud-btn active" type="button">自動回転 ON</button>
+          <button id="btn-hide-ui" class="hud-btn" type="button">UI非表示</button>
+          <button id="btn-replay" class="hud-btn accent" type="button">もう一度遊ぶ</button>
+        </div>
+
+        <div id="controls-hint" class="controls-hint">
+          背景ドラッグ: 360°視点 ／ ホイール・ピンチ: 拡大縮小 ／ ピースドラッグ: 移動・回転
+        </div>
+      </div>
+    </div>
+
+    <a id="back-to-games" class="hud-btn" href="../">ゲーム一覧へ</a>
+
+    <button id="btn-show-ui" class="hud-btn hidden" type="button">UIを表示</button>
+  </div>
+
+  <script type="module" src="bundle.js"></script>
+</body>
+</html>

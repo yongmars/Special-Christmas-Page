@@ -35,6 +35,20 @@ for(const route of routes) {
 }
 await cp("public",out,{recursive:true});
 await cp("assets/christmas",out+"/art",{recursive:true});
+const puzzleSource = "games/jigsaw-3d";
+const puzzleOut = path.join(out, "games/jigsaw-3d");
+await mkdir(puzzleOut, { recursive: true });
+await build({
+  entryPoints: [path.join(puzzleSource, "src/main.ts")],
+  outfile: path.join(puzzleOut, "bundle.js"),
+  bundle: true,
+  format: "esm",
+  minify: true,
+  target: "es2020",
+});
+await cp(path.join(puzzleSource, "index.html"), path.join(puzzleOut, "index.html"));
+await cp(path.join(puzzleSource, "assets"), path.join(puzzleOut, "assets"), { recursive: true });
+await cp("node_modules/three/LICENSE", path.join(puzzleOut, "THREE-LICENSE.txt"));
 await writeFile(out+"/catalog.json",JSON.stringify(days));
 await writeFile(out+"/.nojekyll","");
-console.log(routes.length+" 画面を "+out+" に出力しました。");
+console.log((routes.length + 1)+" 画面を "+out+" に出力しました。");

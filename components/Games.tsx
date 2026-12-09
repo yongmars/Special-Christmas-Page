@@ -1,4 +1,5 @@
 import { Link } from "@/lib/navigation";
+import { mount, publicPath } from "@/lib/public-path";
 import { asset, Context, Game, GameId, url } from "@/lib/types";
 import { Heading } from "./Calendar";
 import { Icon } from "./Icon";
@@ -42,6 +43,17 @@ export function Games({ ctx, games }: { ctx: Context; games: Game[] }) {
             </div>
           </Link>
         ))}
+        {mount && (
+          <a className="game-card jigsaw" href={publicPath("/games/jigsaw-3d/index.html")}>
+            <div className="game-art">
+              <span className="stamp"><Icon name="puzzle" size={44} /></span>
+            </div>
+            <div className="game-info">
+              <h3>クリスマス3Dパズル</h3>
+              <span><Icon name="game" size={15} />あそべます</span>
+            </div>
+          </a>
+        )}
       </div>
     </section>
   );
