@@ -4,8 +4,8 @@
 イベントサイトのルートで `npm run build:pages` を実行すると、
 `dist-pages/games/jigsaw-3d/index.html` にゲームが出力されます。
 確認時はサイト全体をHTTPで配信し、ミニゲーム一覧から開いてください。
-note記事の公開時に、GitHub Actionsのリポジトリ変数 `CHRISTMAS_JIGSAW_3D` を
-`1` に設定して `Publish Christmas site` を実行すると公開できます。
+GitHub Pagesでは、2026年12月11日午前0時（日本時間）以降に開始した公開ビルドにゲームが含まれます。
+当日の午前0時に `Publish Christmas site` が定期実行され、デプロイ完了後に遊べます。
 
 ## 素材の出典と公開条件
 

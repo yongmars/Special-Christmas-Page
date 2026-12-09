@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '0 0 11 12 *'
+      timezone: Asia/Tokyo
 permissions:
   contents: read
   pages: write
@@ -23,9 +26,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build:pages
-        env:
-          CHRISTMAS_JIGSAW_3D: ${{ vars.CHRISTMAS_JIGSAW_3D }}
+      - name: Build Pages with the 3D puzzle release date
+        run: |
+          release=$(node -p 'Number(Date.now() >= Date.parse("2026-12-11T00:00:00+09:00"))')
+          CHRISTMAS_JIGSAW_3D="$release" npm run build:pages
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist-pages
