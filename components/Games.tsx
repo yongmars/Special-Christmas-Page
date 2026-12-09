@@ -43,7 +43,7 @@ export function Games({ ctx, games }: { ctx: Context; games: Game[] }) {
             </div>
           </Link>
         ))}
-        {mount && (
+        {mount && process.env.NEXT_PUBLIC_CHRISTMAS_JIGSAW_3D === "1" && (
           <a className="game-card jigsaw" href={publicPath("/games/jigsaw-3d/index.html")}>
             <div className="game-art">
               <span className="stamp"><Icon name="puzzle" size={44} /></span>

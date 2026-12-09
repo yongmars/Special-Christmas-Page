@@ -9,7 +9,7 @@ permissions:
   id-token: write
 concurrency:
   group: github-pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:pages
+        env:
+          CHRISTMAS_JIGSAW_3D: ${{ vars.CHRISTMAS_JIGSAW_3D }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist-pages

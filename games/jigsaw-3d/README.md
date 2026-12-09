@@ -1,8 +1,11 @@
 # クリスマス3Dパズル
 
+試遊する場合は `CHRISTMAS_JIGSAW_3D=1` を環境変数に設定します。
 イベントサイトのルートで `npm run build:pages` を実行すると、
 `dist-pages/games/jigsaw-3d/index.html` にゲームが出力されます。
 確認時はサイト全体をHTTPで配信し、ミニゲーム一覧から開いてください。
+note記事の公開時に、GitHub Actionsのリポジトリ変数 `CHRISTMAS_JIGSAW_3D` を
+`1` に設定して `Publish Christmas site` を実行すると公開できます。
 
 ## 素材の出典と公開条件
 
