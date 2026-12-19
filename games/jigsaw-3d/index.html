@@ -192,7 +192,11 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: clamp(10px, 2vw, 18px);
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
     }
 
     .hud-top {
@@ -212,25 +216,29 @@
       box-shadow: var(--shadow-soft);
       backdrop-filter: blur(8px);
       min-width: 152px;
+      flex-shrink: 0;
     }
 
     .hud-progress-row {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
+      white-space: nowrap;
     }
 
     .hud-label {
       font-size: 12px;
       font-weight: 700;
       color: var(--ink-soft);
+      white-space: nowrap;
     }
 
     .hud-count {
       font-size: 18px;
       font-weight: 800;
       color: var(--xmas-red);
+      white-space: nowrap;
     }
 
     .progress-track {
@@ -268,6 +276,7 @@
       font-size: 13px;
       font-weight: 700;
       padding: 9px 13px;
+      min-height: 40px;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(32, 48, 62, 0.10);
       backdrop-filter: blur(8px);
@@ -315,7 +324,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 10px;
+      padding: 4px 8px 4px 12px;
       background: rgba(201, 42, 42, 0.10);
       font-size: 12px;
       font-weight: 800;
@@ -327,10 +336,14 @@
       border: none;
       background: transparent;
       color: var(--ink-soft);
-      font-size: 16px;
+      font-size: 18px;
       font-weight: 800;
       line-height: 1;
-      padding: 2px 5px;
+      min-width: 34px;
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
     }
 
@@ -350,13 +363,32 @@
       background: rgba(255, 250, 242, 0.85);
     }
 
+    /* Rotate Mode Top Badge */
+    #rotate-mode-badge {
+      position: absolute;
+      top: max(68px, calc(env(safe-area-inset-top) + 60px));
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, var(--xmas-red) 0%, #d9483b 100%);
+      color: #ffffff;
+      border: 1.5px solid var(--gold-light);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 16px;
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(154, 27, 27, 0.28);
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 14;
+    }
+
     /* Proximity / Snap Toast */
     #status-toast {
       position: absolute;
-      bottom: 78px;
+      bottom: 106px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(43, 33, 30, 0.88);
+      background: rgba(43, 33, 30, 0.90);
       color: #ffffff;
       font-size: 13px;
       font-weight: 700;
@@ -366,6 +398,7 @@
       transition: opacity 0.2s ease, transform 0.2s ease;
       white-space: nowrap;
       pointer-events: none;
+      z-index: 16;
     }
 
     #status-toast.snap-glow {
@@ -391,17 +424,22 @@
       gap: 6px;
       background: var(--ivory-panel);
       border: 1.5px solid var(--border-gold);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 8px 10px;
       box-shadow: var(--shadow-soft);
       backdrop-filter: blur(10px);
       max-width: 100%;
     }
 
+    #piece-controls.rotate-active {
+      border-color: var(--xmas-red);
+      box-shadow: 0 8px 24px rgba(201, 42, 42, 0.20);
+    }
+
     .mode-group {
       display: inline-flex;
       background: rgba(27, 94, 60, 0.10);
-      border-radius: 12px;
+      border-radius: 13px;
       padding: 3px;
       gap: 3px;
     }
@@ -409,15 +447,21 @@
     .mode-btn {
       appearance: none;
       border: none;
-      border-radius: 9px;
+      border-radius: 10px;
       background: transparent;
       color: var(--ink-soft);
       font-family: var(--font-ui);
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 800;
-      padding: 7px 12px;
+      padding: 9px 14px;
+      min-height: 44px;
       cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    .mode-btn:active {
+      transform: scale(0.96);
     }
 
     .mode-btn.active {
@@ -426,25 +470,41 @@
       box-shadow: 0 2px 6px rgba(27, 94, 60, 0.28);
     }
 
+    #btn-mode-rotate.active {
+      background: var(--xmas-red);
+      box-shadow: 0 2px 6px rgba(201, 42, 42, 0.30);
+    }
+
     .ctrl-divider {
       width: 1px;
-      height: 24px;
+      height: 28px;
       background: var(--border-warm);
       margin: 0 2px;
+    }
+
+    .rot-btn-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
     }
 
     .rot-btn {
       appearance: none;
       border: 1.5px solid var(--border-warm);
-      border-radius: 11px;
+      border-radius: 12px;
       background: #ffffff;
       color: var(--ink);
       font-family: var(--font-ui);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 8px 11px;
+      min-width: 48px;
+      min-height: 44px;
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.12s ease;
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+      white-space: nowrap;
     }
 
     .rot-btn:hover {
@@ -453,18 +513,42 @@
     }
 
     .rot-btn:active {
-      transform: scale(0.95);
+      transform: scale(0.94);
+      background: #ffe8d6;
+    }
+
+    .piece-close-btn {
+      appearance: none;
+      border: 1.5px solid var(--border-warm);
+      border-radius: 12px;
+      background: rgba(43, 33, 30, 0.06);
+      color: var(--ink-soft);
+      font-family: var(--font-ui);
+      font-size: 16px;
+      font-weight: 800;
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .piece-close-btn:active {
+      transform: scale(0.94);
     }
 
     .controls-hint {
       font-size: 12px;
       color: var(--ink-soft);
-      background: rgba(255, 250, 242, 0.88);
+      background: rgba(255, 250, 242, 0.90);
       border: 1px solid var(--border-gold);
       padding: 5px 14px;
       border-radius: 999px;
       text-align: center;
-      max-width: 92vw;
+      max-width: 94vw;
+      line-height: 1.35;
     }
 
     /* Showcase Mode Banner & Bar */
@@ -504,6 +588,120 @@
       backdrop-filter: blur(10px);
     }
 
+    #btn-show-ui {
+      position: absolute;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      right: max(16px, env(safe-area-inset-right));
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    @media (max-width: 640px) {
+      .hud-top {
+        gap: 6px;
+      }
+      .hud-progress-card {
+        min-width: 112px;
+        padding: 6px 10px;
+      }
+      .hud-label {
+        font-size: 11px;
+      }
+      .hud-count {
+        font-size: 15px;
+      }
+      .hud-top-actions {
+        gap: 5px;
+      }
+      .hud-btn {
+        font-size: 12px;
+        padding: 7px 10px;
+        min-height: 40px;
+      }
+      #piece-controls {
+        padding: 7px 8px;
+        gap: 6px;
+        width: 100%;
+      }
+      .ctrl-divider {
+        display: none;
+      }
+      .mode-btn {
+        font-size: 14px;
+        padding: 9px 14px;
+        min-height: 44px;
+      }
+      .rot-btn {
+        font-size: 13px;
+        padding: 8px 10px;
+        min-width: 52px;
+        min-height: 44px;
+      }
+      .controls-hint {
+        font-size: 11px;
+        padding: 4px 10px;
+      }
+      #status-toast {
+        bottom: 136px;
+        font-size: 12px;
+      }
+      #rotate-mode-badge {
+        top: max(106px, calc(env(safe-area-inset-top) + 98px));
+        font-size: 12px;
+        padding: 5px 12px;
+      }
+      #ref-panel {
+        top: 102px;
+        width: 142px;
+      }
+      #ref-canvas {
+        height: 142px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-overlay {
+        padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+      }
+      .hud-progress-card {
+        padding: 5px 10px;
+        min-width: 116px;
+      }
+      .hud-btn {
+        min-height: 36px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      #piece-controls {
+        padding: 5px 8px;
+        gap: 5px;
+      }
+      .mode-btn,
+      .rot-btn,
+      .piece-close-btn {
+        min-height: 40px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .hud-bottom.piece-selected .controls-hint {
+        display: none;
+      }
+      #status-toast {
+        bottom: 66px;
+      }
+      #rotate-mode-badge {
+        top: 52px;
+        font-size: 12px;
+        padding: 4px 12px;
+      }
+      #ref-panel {
+        top: 52px;
+        width: 132px;
+      }
+      #ref-canvas {
+        height: 116px;
+      }
+    }
     #back-to-games {
       position: absolute;
       z-index: 20;
@@ -523,38 +721,6 @@
       }
     }
 
-    #btn-show-ui {
-      position: absolute;
-      bottom: 16px;
-      right: 16px;
-      pointer-events: auto;
-      z-index: 20;
-    }
-
-    @media (max-width: 640px) {
-      .hud-progress-card {
-        min-width: 124px;
-        padding: 7px 10px;
-      }
-      .hud-count {
-        font-size: 16px;
-      }
-      .hud-btn {
-        font-size: 12px;
-        padding: 8px 10px;
-      }
-      .controls-hint {
-        font-size: 11px;
-        padding: 4px 10px;
-      }
-      #ref-panel {
-        top: 66px;
-        width: 146px;
-      }
-      #ref-canvas {
-        height: 146px;
-      }
-    }
   </style>
 </head>
 <body>
@@ -581,7 +747,7 @@
       <div class="hud-top">
         <div id="progress-card" class="hud-progress-card">
           <div class="hud-progress-row">
-            <span class="hud-label">完成ピース数</span>
+            <span class="hud-label">完成ピース</span>
             <span id="hud-count" class="hud-count">0 / 12</span>
           </div>
           <div class="progress-track">
@@ -595,12 +761,17 @@
         </div>
 
         <div class="hud-top-actions">
-          <button id="btn-ref" class="hud-btn" type="button">完成見本</button>
+          <button id="btn-ref" class="hud-btn" type="button">見本</button>
           <button id="btn-guide" class="hud-btn active" type="button">ガイド</button>
+          <button id="btn-cam-reset" class="hud-btn" type="button">視点戻す</button>
           <button id="btn-reset" class="hud-btn" type="button">リセット</button>
-          <button id="btn-cam-reset" class="hud-btn" type="button">視点リセット</button>
           <button id="btn-mute" class="hud-btn" type="button">BGM ON</button>
         </div>
+      </div>
+
+      <!-- Rotate Mode Active Banner -->
+      <div id="rotate-mode-badge" class="hidden">
+        回転モード：画面ドラッグでピースを自由に回転
       </div>
 
       <!-- Status / Snap Hint Toast -->
@@ -616,7 +787,7 @@
         <div class="ref-footer">ドラッグで360°回転</div>
       </div>
 
-      <div class="hud-bottom">
+      <div id="hud-bottom" class="hud-bottom">
         <!-- Piece Manipulation Bar (shown while playing & piece selected) -->
         <div id="piece-controls" class="hidden">
           <div class="mode-group">
@@ -624,9 +795,13 @@
             <button id="btn-mode-rotate" class="mode-btn" type="button">回転</button>
           </div>
           <div class="ctrl-divider"></div>
-          <button id="btn-rot-y" class="rot-btn" type="button">↻ 横90°</button>
-          <button id="btn-rot-x" class="rot-btn" type="button">↕ 縦90°</button>
-          <button id="btn-rot-z" class="rot-btn" type="button">↺ 傾け90°</button>
+          <div class="rot-btn-group">
+            <button id="btn-rot-left" class="rot-btn" type="button" aria-label="左に90度回転">↺ 左</button>
+            <button id="btn-rot-right" class="rot-btn" type="button" aria-label="右に90度回転">↻ 右</button>
+            <button id="btn-rot-x" class="rot-btn" type="button" aria-label="縦に90度回転">↕ 縦</button>
+            <button id="btn-rot-z" class="rot-btn" type="button" aria-label="傾け90度回転">⟳ 傾け</button>
+          </div>
+          <button id="btn-piece-close" class="piece-close-btn" type="button" aria-label="選択解除">×</button>
         </div>
 
         <!-- Showcase Mode Bar -->
@@ -637,13 +812,12 @@
         </div>
 
         <div id="controls-hint" class="controls-hint">
-          背景ドラッグ: 360°視点 ／ ホイール・ピンチ: 拡大縮小 ／ ピースドラッグ: 移動・回転
+          背景ドラッグ: 360°視点 ／ ピンチ・ホイール: 拡大縮小 ／ ピース: 移動・回転
         </div>
       </div>
     </div>
 
     <a id="back-to-games" class="hud-btn" href="../">ゲーム一覧へ</a>
-
     <button id="btn-show-ui" class="hud-btn hidden" type="button">UIを表示</button>
   </div>
 

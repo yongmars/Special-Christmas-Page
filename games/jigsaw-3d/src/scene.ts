@@ -129,18 +129,22 @@ export class StudioScene {
       e.preventDefault();
     });
 
+    const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-    this.controls.enablePan = false;
+    this.controls.dampingFactor = 0.09;
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = true;
+    this.controls.panSpeed = 0.85;
+    this.controls.rotateSpeed = isCoarsePointer ? 1.15 : 0.95;
     this.controls.enableZoom = true;
-    this.controls.zoomSpeed = 1.0;
+    this.controls.zoomSpeed = 1.15;
     this.controls.touches = {
       ONE: THREE.TOUCH.ROTATE,
-      TWO: THREE.TOUCH.DOLLY_ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
     };
     this.controls.minDistance = 1.9;
-    this.controls.maxDistance = 9.4;
+    this.controls.maxDistance = 10.2;
     this.controls.minPolarAngle = 0.14;
     this.controls.maxPolarAngle = Math.PI * 0.49;
     this.controls.target.copy(this.defaultCamTarget);
@@ -571,8 +575,10 @@ export class StudioScene {
     if (selectedPos) {
       this.selectionGizmo.visible = true;
       this.selectionGizmo.position.copy(selectedPos);
-      this.selectionGizmo.rotation.y = this.gizmoTime * (isRotateMode ? 1.8 : 0.7);
-      const pulse = 1 + Math.sin(this.gizmoTime * 5.0) * 0.04;
+      this.selectionGizmo.rotation.y = this.gizmoTime * (isRotateMode ? 2.1 : 0.7);
+      this.selectionGizmo.rotation.x = isRotateMode ? Math.sin(this.gizmoTime * 1.4) * 0.25 : 0;
+      const baseScale = isRotateMode ? 1.12 : 1.0;
+      const pulse = baseScale + Math.sin(this.gizmoTime * 5.0) * 0.045;
       this.selectionGizmo.scale.setScalar(pulse);
     } else {
       this.selectionGizmo.visible = false;
@@ -626,18 +632,23 @@ export class StudioScene {
 
   public resetCamera(preset: 'title' | 'playing' | 'showcase' = 'playing'): void {
     const fy = this.focusY;
+    const isPortrait = this.camera.aspect < 0.85;
     if (preset === 'title') {
       this.controls.maxPolarAngle = Math.PI * 0.49;
-      this.camera.position.set(0.32, fy + 0.96, 4.95);
+      this.camera.position.set(0.32, fy + 0.96, isPortrait ? 5.65 : 4.95);
       this.controls.target.set(0, fy + 0.06, 0);
     } else if (preset === 'showcase') {
       // Frame the completed Christmas diorama figure (house, tree, presents, candy canes)
       this.controls.maxPolarAngle = Math.PI * 0.52;
-      this.camera.position.set(0.24, fy + 0.90, 4.65);
+      this.camera.position.set(0.24, fy + 0.90, isPortrait ? 5.35 : 4.65);
       this.controls.target.set(0, fy + 0.05, 0);
     } else {
       this.controls.maxPolarAngle = Math.PI * 0.49;
-      this.camera.position.copy(this.defaultCamPos);
+      if (isPortrait) {
+        this.camera.position.set(0.35, 3.15, 8.20);
+      } else {
+        this.camera.position.copy(this.defaultCamPos);
+      }
       this.controls.target.set(0, fy, 0);
     }
     this.controls.update();
@@ -648,13 +659,27 @@ export class StudioScene {
     const width = Math.max(1, parent?.clientWidth || window.innerWidth);
     const height = Math.max(1, parent?.clientHeight || window.innerHeight);
     this.camera.aspect = width / height;
-    this.camera.fov = width < height ? 48 : 40;
+    this.camera.fov = width < height ? 52 : 40;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
   }
 
   public render(): void {
     this.controls.update();
+    // Keep two-finger pan target safely anchored near the diorama
+    const t = this.controls.target;
+    const cx = THREE.MathUtils.clamp(t.x, -2.5, 2.5);
+    const cy = THREE.MathUtils.clamp(t.y, 0.2, 1.7);
+    const cz = THREE.MathUtils.clamp(t.z, -2.5, 2.5);
+    if (cx !== t.x || cy !== t.y || cz !== t.z) {
+      const dx = cx - t.x;
+      const dy = cy - t.y;
+      const dz = cz - t.z;
+      t.set(cx, cy, cz);
+      this.camera.position.x += dx;
+      this.camera.position.y += dy;
+      this.camera.position.z += dz;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

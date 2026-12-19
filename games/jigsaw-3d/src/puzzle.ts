@@ -357,15 +357,66 @@ export class PuzzleManager {
     return true;
   }
 
-  public rotateSelectedFree(dx: number, dy: number, camera: THREE.Camera): void {
+  /**
+   * Rotate the selected piece by 90° relative to the current camera view,
+   * snapped to the nearest cardinal world axis so pieces remain aligned to the 90° grid.
+   */
+  public rotateSelectedCameraStep(
+    dir: 'yaw_left' | 'yaw_right' | 'pitch' | 'roll',
+    camera: THREE.Camera
+  ): boolean {
+    const p = this.selectedPiece;
+    if (!p || p.placed || p.snapping) return false;
+
+    const snapHorizontal = (v: THREE.Vector3): THREE.Vector3 => {
+      if (Math.abs(v.x) >= Math.abs(v.z)) {
+        return new THREE.Vector3(v.x >= 0 ? 1 : -1, 0, 0);
+      }
+      return new THREE.Vector3(0, 0, v.z >= 0 ? 1 : -1);
+    };
+
+    let axisVec: THREE.Vector3;
+    let angleRad: number;
+
+    if (dir === 'yaw_left') {
+      axisVec = new THREE.Vector3(0, 1, 0);
+      angleRad = -Math.PI / 2;
+    } else if (dir === 'yaw_right') {
+      axisVec = new THREE.Vector3(0, 1, 0);
+      angleRad = Math.PI / 2;
+    } else if (dir === 'pitch') {
+      const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      axisVec = snapHorizontal(camRight);
+      angleRad = Math.PI / 2;
+    } else {
+      const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      axisVec = snapHorizontal(camForward);
+      angleRad = Math.PI / 2;
+    }
+
+    const baseQuat = p.rotAnimActive ? p.rotEndQuat.clone() : p.group.quaternion.clone();
+    const delta = new THREE.Quaternion().setFromAxisAngle(axisVec, angleRad);
+    p.rotStartQuat.copy(p.group.quaternion);
+    p.rotEndQuat.copy(delta).multiply(baseQuat).normalize();
+    p.rotAnimProgress = 0;
+    p.rotAnimActive = true;
+    return true;
+  }
+
+  public rotateSelectedFree(
+    dx: number,
+    dy: number,
+    camera: THREE.Camera,
+    sensitivity = 0.011
+  ): void {
     const p = this.selectedPiece;
     if (!p || p.placed || p.snapping) return;
     p.rotAnimActive = false;
 
     const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
     const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-    const qYaw = new THREE.Quaternion().setFromAxisAngle(camUp, dx * 0.011);
-    const qPitch = new THREE.Quaternion().setFromAxisAngle(camRight, dy * 0.011);
+    const qYaw = new THREE.Quaternion().setFromAxisAngle(camUp, dx * sensitivity);
+    const qPitch = new THREE.Quaternion().setFromAxisAngle(camRight, dy * sensitivity);
     p.group.quaternion.premultiply(qYaw).premultiply(qPitch).normalize();
   }
 

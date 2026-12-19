@@ -17,7 +17,9 @@ class TailCatPuzzleApp {
   private readonly showcaseBanner = document.getElementById('showcase-banner') as HTMLDivElement;
   private readonly statusToast = document.getElementById('status-toast') as HTMLDivElement;
   private readonly refPanel = document.getElementById('ref-panel') as HTMLDivElement;
+  private readonly hudBottom = document.getElementById('hud-bottom') as HTMLDivElement;
   private readonly pieceControls = document.getElementById('piece-controls') as HTMLDivElement;
+  private readonly rotateModeBadge = document.getElementById('rotate-mode-badge') as HTMLDivElement;
   private readonly showcaseControls = document.getElementById('showcase-controls') as HTMLDivElement;
   private readonly controlsHint = document.getElementById('controls-hint') as HTMLDivElement;
 
@@ -30,9 +32,11 @@ class TailCatPuzzleApp {
   private readonly btnMute = document.getElementById('btn-mute') as HTMLButtonElement;
   private readonly btnModeMove = document.getElementById('btn-mode-move') as HTMLButtonElement;
   private readonly btnModeRotate = document.getElementById('btn-mode-rotate') as HTMLButtonElement;
-  private readonly btnRotY = document.getElementById('btn-rot-y') as HTMLButtonElement;
+  private readonly btnRotLeft = document.getElementById('btn-rot-left') as HTMLButtonElement;
+  private readonly btnRotRight = document.getElementById('btn-rot-right') as HTMLButtonElement;
   private readonly btnRotX = document.getElementById('btn-rot-x') as HTMLButtonElement;
   private readonly btnRotZ = document.getElementById('btn-rot-z') as HTMLButtonElement;
+  private readonly btnPieceClose = document.getElementById('btn-piece-close') as HTMLButtonElement;
   private readonly btnAutoSpin = document.getElementById('btn-auto-spin') as HTMLButtonElement;
   private readonly btnHideUi = document.getElementById('btn-hide-ui') as HTMLButtonElement;
   private readonly btnShowUi = document.getElementById('btn-show-ui') as HTMLButtonElement;
@@ -47,6 +51,7 @@ class TailCatPuzzleApp {
 
   private mode: GameMode = 'title';
   private manipMode: ManipMode = 'move';
+  private isTouchDevice = window.matchMedia?.('(pointer: coarse)').matches ?? false;
   private refVisible = false;
   private guideVisible = true;
   private autoSpin = true;
@@ -55,17 +60,29 @@ class TailCatPuzzleApp {
   private elapsedSeconds = 0;
   private celebrationTime = 0;
   private bestTimeSeconds: number | null = null;
-  private ready = false;
+  private userToggledMute = false;
   private toastTimeoutId: number | null = null;
 
-  // Pointer drag state
+  // Pointer drag & touch state
   private activePointerId: number | null = null;
-  private dragAction: 'none' | 'move_piece' | 'rotate_piece' = 'none';
+  private activePointerIsTouch = false;
+  private dragAction: 'none' | 'move_piece' | 'rotate_piece' | 'pinch_zoom' = 'none';
+  private dragMoved = false;
+  private dragStartX = 0;
+  private dragStartY = 0;
   private dragPlane = new THREE.Plane();
   private dragOffset = new THREE.Vector3();
   private dragIntersect = new THREE.Vector3();
   private lastPointerX = 0;
   private lastPointerY = 0;
+
+  // Multi-touch tracking for clean pinch-zoom while in rotate mode & background tap-to-deselect
+  private readonly activeTouches = new Map<number, { x: number; y: number }>();
+  private lastPinchDist = 0;
+  private bgTapPointerId: number | null = null;
+  private bgTapStartX = 0;
+  private bgTapStartY = 0;
+  private bgTapStartTime = 0;
 
   // Showcase transition timer (brief celebration before seamless swap)
   private pendingShowcaseSwap = false;
@@ -81,14 +98,29 @@ class TailCatPuzzleApp {
 
     this.bindUI();
     this.bindInput();
-    this.registerGameHandle();
-    const prefs = loadPrefs();
-    this.bestTimeSeconds = prefs.bestTimeSeconds;
-    this.audio.setMuted(prefs.muted);
     this.updateMuteButton();
+    this.registerGameHandle();
+    void this.hydratePrefs();
     void this.boot().catch(() => showStartupError(
       'ゲームを読み込めませんでした。ページを再読み込みしてください。',
     ));
+  }
+
+  private vibrate(pattern: number | number[]): void {
+    try {
+      navigator.vibrate?.(pattern);
+    } catch {
+      // Ignore on unsupported browsers
+    }
+  }
+
+  private async hydratePrefs(): Promise<void> {
+    const prefs = await loadPrefs();
+    this.bestTimeSeconds = prefs.bestTimeSeconds;
+    if (!this.userToggledMute) {
+      this.audio.setMuted(prefs.muted);
+      this.updateMuteButton();
+    }
   }
 
   private async boot(): Promise<void> {
@@ -98,9 +130,8 @@ class TailCatPuzzleApp {
     this.studio.initReferencePreview(this.refCanvas, referenceModel);
     this.puzzle.showTitleShowcase();
     this.studio.resetCamera('title');
-    this.ready = true;
-    this.btnStart.disabled = false;
     this.updateHud();
+    this.btnStart.disabled = false;
     this.animate(0);
   }
 
@@ -154,6 +185,7 @@ class TailCatPuzzleApp {
     });
 
     this.btnMute.addEventListener('click', () => {
+      this.userToggledMute = true;
       this.audio.unlock();
       const nextMuted = !this.audio.isMuted();
       this.audio.setMuted(nextMuted);
@@ -165,17 +197,26 @@ class TailCatPuzzleApp {
 
     this.btnModeMove.addEventListener('click', () => {
       this.audio.play('ui');
+      this.vibrate(8);
       this.setManipMode('move');
     });
 
     this.btnModeRotate.addEventListener('click', () => {
       this.audio.play('ui');
+      this.vibrate(8);
       this.setManipMode('rotate');
     });
 
-    this.btnRotY.addEventListener('click', () => this.stepRotate('y', Math.PI / 2));
-    this.btnRotX.addEventListener('click', () => this.stepRotate('x', Math.PI / 2));
-    this.btnRotZ.addEventListener('click', () => this.stepRotate('z', Math.PI / 2));
+    this.btnRotLeft.addEventListener('click', () => this.stepCameraRotate('yaw_left'));
+    this.btnRotRight.addEventListener('click', () => this.stepCameraRotate('yaw_right'));
+    this.btnRotX.addEventListener('click', () => this.stepCameraRotate('pitch'));
+    this.btnRotZ.addEventListener('click', () => this.stepCameraRotate('roll'));
+
+    this.btnPieceClose.addEventListener('click', () => {
+      this.audio.play('ui');
+      this.setManipMode('move');
+      this.puzzle.selectPiece(null);
+    });
 
     this.btnAutoSpin.addEventListener('click', () => {
       this.audio.play('ui');
@@ -212,43 +253,144 @@ class TailCatPuzzleApp {
     });
   }
 
+  private getPinchDistance(): number {
+    const pts = Array.from(this.activeTouches.values());
+    if (pts.length < 2) return 0;
+    const dx = pts[0].x - pts[1].x;
+    const dy = pts[0].y - pts[1].y;
+    return Math.hypot(dx, dy);
+  }
+
   private bindInput(): void {
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (this.mode !== 'playing' || this.paused) return;
-      if (this.activePointerId !== null) return;
-
-      const hitPiece = this.pickPiece(e.clientX, e.clientY);
-
-      // Right-click drag anywhere while a piece is selected (or right-clicking a piece) rotates it
-      if (e.button === 2) {
-        const target = hitPiece ?? this.puzzle.selectedPiece;
-        if (target && !target.placed && !target.snapping) {
-          this.puzzle.selectPiece(target);
-          this.beginRotateDrag(e);
+    // Capture phase ensures piece manipulation intercepts BEFORE OrbitControls
+    // receives pointerdown, eliminating stuck pointers and accidental camera movement.
+    this.canvas.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.pointerType === 'touch') {
+          if (!this.isTouchDevice) {
+            this.isTouchDevice = true;
+            this.studio.controls.rotateSpeed = 1.15;
+            this.updateControlsHint();
+          }
+          this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (this.activeTouches.size >= 2) {
+            this.bgTapPointerId = null;
+          }
         }
+
+        if (this.mode !== 'playing' || this.paused) return;
+
+        // If a 2nd touch lands while rotating a piece, smoothly switch to 2-finger pinch-zoom
+        if (e.pointerType === 'touch' && this.dragAction === 'rotate_piece' && this.activeTouches.size >= 2) {
+          e.stopImmediatePropagation();
+          if (this.activePointerId !== null && this.canvas.hasPointerCapture(this.activePointerId)) {
+            this.canvas.releasePointerCapture(this.activePointerId);
+          }
+          this.activePointerId = null;
+          this.dragAction = 'pinch_zoom';
+          this.lastPinchDist = this.getPinchDistance();
+          return;
+        }
+
+        // Ignore extra touches while already dragging/moving a piece so OrbitControls never hijacks
+        if (this.dragAction !== 'none') {
+          e.stopImmediatePropagation();
+          return;
+        }
+
+        // If a 2nd finger landed on background (OrbitControls 2-finger pinch/pan), let OrbitControls handle it
+        if (e.pointerType === 'touch' && this.activeTouches.size >= 2) {
+          return;
+        }
+
+        const isTouch = e.pointerType === 'touch';
+        const hitPiece = this.pickPiece(e.clientX, e.clientY, isTouch);
+
+        // PC Right-click drag anywhere while a piece is selected (or right-clicking a piece) rotates it
+        if (e.button === 2) {
+          const target = hitPiece ?? this.puzzle.selectedPiece;
+          if (target && !target.placed && !target.snapping) {
+            e.stopImmediatePropagation();
+            this.puzzle.selectPiece(target);
+            this.beginRotateDrag(e);
+          }
+          return;
+        }
+
+        // In Rotate mode with a piece selected, dragging ANYWHERE on screen rotates the piece
+        // so the player's finger never covers the piece!
+        if (this.manipMode === 'rotate' && this.puzzle.selectedPiece) {
+          e.stopImmediatePropagation();
+          if (hitPiece && hitPiece !== this.puzzle.selectedPiece) {
+            this.puzzle.selectPiece(hitPiece);
+            this.audio.play('pickup');
+            this.vibrate(10);
+          }
+          this.beginRotateDrag(e);
+          return;
+        }
+
+        // Left-click / single-finger touch in Move mode
+        if (hitPiece) {
+          e.stopImmediatePropagation();
+          const isNewSelection = this.puzzle.selectedPiece !== hitPiece;
+          this.puzzle.selectPiece(hitPiece);
+          if (isNewSelection) {
+            this.audio.play('pickup');
+            this.vibrate(10);
+          }
+          this.beginMoveDrag(e, hitPiece);
+        } else {
+          // Background touch: let OrbitControls orbit/zoom/pan freely, and track quick tap to deselect
+          this.studio.controls.enabled = true;
+          if (this.puzzle.selectedPiece) {
+            this.bgTapPointerId = e.pointerId;
+            this.bgTapStartX = e.clientX;
+            this.bgTapStartY = e.clientY;
+            this.bgTapStartTime = performance.now();
+          }
+        }
+      },
+      { capture: true }
+    );
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && this.activeTouches.has(e.pointerId)) {
+        this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      if (this.bgTapPointerId === e.pointerId) {
+        if (Math.hypot(e.clientX - this.bgTapStartX, e.clientY - this.bgTapStartY) > 10) {
+          this.bgTapPointerId = null;
+        }
+      }
+
+      if (this.mode !== 'playing' || this.paused) return;
+
+      if (this.dragAction === 'pinch_zoom') {
+        const dist = this.getPinchDistance();
+        if (dist > 10 && this.lastPinchDist > 10) {
+          const factor = THREE.MathUtils.clamp(this.lastPinchDist / dist, 0.85, 1.18);
+          this.studio.zoomBy(factor);
+        }
+        this.lastPinchDist = dist;
         return;
       }
 
-      // Left-click / touch
-      if (hitPiece) {
-        this.puzzle.selectPiece(hitPiece);
-        this.audio.play('pickup');
-        if (this.manipMode === 'rotate') {
-          this.beginRotateDrag(e);
-        } else {
-          this.beginMoveDrag(e, hitPiece);
-        }
-      } else if (this.manipMode === 'rotate' && this.puzzle.selectedPiece) {
-        // Keep 360° camera orbit & pinch-zoom always accessible on background drags
-        this.studio.controls.enabled = true;
-      }
-    });
-
-    this.canvas.addEventListener('pointermove', (e) => {
-      if (this.mode !== 'playing' || this.paused) return;
       if (e.pointerId !== this.activePointerId) return;
+
+      const deadzone = this.activePointerIsTouch ? 9 : 4;
+      if (!this.dragMoved) {
+        if (Math.hypot(e.clientX - this.dragStartX, e.clientY - this.dragStartY) < deadzone) {
+          return;
+        }
+        this.dragMoved = true;
+        this.lastPointerX = e.clientX;
+        this.lastPointerY = e.clientY;
+      }
 
       if (this.dragAction === 'move_piece' && this.puzzle.selectedPiece) {
         this.updateMoveDrag(e, this.puzzle.selectedPiece);
@@ -257,17 +399,42 @@ class TailCatPuzzleApp {
         const dy = e.clientY - this.lastPointerY;
         this.lastPointerX = e.clientX;
         this.lastPointerY = e.clientY;
-        this.puzzle.rotateSelectedFree(dx, dy, this.studio.camera);
+        const sensitivity = this.activePointerIsTouch ? 0.013 : 0.011;
+        this.puzzle.rotateSelectedFree(dx, dy, this.studio.camera, sensitivity);
         this.updateProximityFeedback();
       }
     });
 
     const endPointer = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        this.activeTouches.delete(e.pointerId);
+      }
+
+      // Quick tap on empty background deselects the current piece cleanly
+      if (this.bgTapPointerId === e.pointerId) {
+        const elapsed = performance.now() - this.bgTapStartTime;
+        const moved = Math.hypot(e.clientX - this.bgTapStartX, e.clientY - this.bgTapStartY);
+        this.bgTapPointerId = null;
+        if (elapsed < 280 && moved < 10 && this.mode === 'playing' && this.manipMode === 'move') {
+          this.puzzle.selectPiece(null);
+        }
+      }
+
+      if (this.dragAction === 'pinch_zoom') {
+        if (this.activeTouches.size < 2) {
+          this.dragAction = 'none';
+          this.lastPinchDist = 0;
+          this.studio.controls.enabled = true;
+        }
+        return;
+      }
+
       if (e.pointerId !== this.activePointerId) return;
       const piece = this.puzzle.selectedPiece;
-      const wasDragging = this.dragAction !== 'none';
+      const wasDragging = this.dragAction !== 'none' && this.dragMoved;
       this.activePointerId = null;
       this.dragAction = 'none';
+      this.dragMoved = false;
       this.studio.controls.enabled = true;
       if (this.canvas.hasPointerCapture(e.pointerId)) {
         this.canvas.releasePointerCapture(e.pointerId);
@@ -303,11 +470,10 @@ class TailCatPuzzleApp {
       { passive: false }
     );
 
-    // Keyboard shortcuts for PC convenience (piece rotation + camera zoom)
+    // Keyboard shortcuts for PC convenience (camera-relative piece rotation + camera zoom)
     window.addEventListener('keydown', (e) => {
       if (this.mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
-        if (e.target instanceof HTMLElement && e.target.closest('a, button')) return;
-        if (!this.ready) return;
+        if (this.btnStart.disabled || (e.target instanceof HTMLElement && e.target.closest('a, button'))) return;
         e.preventDefault();
         this.audio.unlock();
         this.audio.play('ui');
@@ -327,15 +493,13 @@ class TailCatPuzzleApp {
 
       if (this.mode !== 'playing') return;
       if (e.code === 'KeyQ' || e.code === 'ArrowLeft') {
-        this.stepRotate('y', Math.PI / 2);
+        this.stepCameraRotate('yaw_left');
       } else if (e.code === 'KeyE' || e.code === 'ArrowRight') {
-        this.stepRotate('y', -Math.PI / 2);
-      } else if (e.code === 'KeyW' || e.code === 'ArrowUp') {
-        this.stepRotate('x', -Math.PI / 2);
-      } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
-        this.stepRotate('x', Math.PI / 2);
+        this.stepCameraRotate('yaw_right');
+      } else if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'KeyS' || e.code === 'ArrowDown') {
+        this.stepCameraRotate('pitch');
       } else if (e.code === 'KeyR') {
-        this.stepRotate('z', Math.PI / 2);
+        this.stepCameraRotate('roll');
       } else if (e.code === 'Space') {
         e.preventDefault();
         this.studio.resetCamera('playing');
@@ -343,22 +507,51 @@ class TailCatPuzzleApp {
     });
   }
 
-  private pickPiece(clientX: number, clientY: number): PuzzlePiece | null {
-    const rect = this.canvas.getBoundingClientRect();
+  private raycastPieceAt(clientX: number, clientY: number, rect: DOMRect, targets: THREE.Mesh[]): PuzzlePiece | null {
     this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointerNdc, this.studio.camera);
 
-    const hits = this.raycaster.intersectObjects(this.puzzle.getRaycastTargets(), false);
+    const hits = this.raycaster.intersectObjects(targets, false);
     if (hits.length === 0) return null;
     const pieceId = hits[0].object.userData.pieceId as number | undefined;
     if (pieceId === undefined) return null;
     return this.puzzle.getPieceById(pieceId);
   }
 
+  private pickPiece(clientX: number, clientY: number, forgivingTouch = false): PuzzlePiece | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const targets = this.puzzle.getRaycastTargets();
+    if (targets.length === 0) return null;
+
+    const exact = this.raycastPieceAt(clientX, clientY, rect, targets);
+    if (exact || !forgivingTouch) return exact;
+
+    // Generous touch hit-test rings (14px and 26px) so small pieces are easy to tap on phones
+    const radii = [14, 26];
+    const dirs = 8;
+    for (const r of radii) {
+      for (let i = 0; i < dirs; i++) {
+        const angle = (i / dirs) * Math.PI * 2;
+        const hit = this.raycastPieceAt(
+          clientX + Math.cos(angle) * r,
+          clientY + Math.sin(angle) * r,
+          rect,
+          targets
+        );
+        if (hit) return hit;
+      }
+    }
+    return null;
+  }
+
   private beginMoveDrag(e: PointerEvent, piece: PuzzlePiece): void {
     this.activePointerId = e.pointerId;
+    this.activePointerIsTouch = e.pointerType === 'touch';
     this.dragAction = 'move_piece';
+    this.dragMoved = false;
+    this.dragStartX = e.clientX;
+    this.dragStartY = e.clientY;
     this.studio.controls.enabled = false;
     this.canvas.setPointerCapture(e.pointerId);
 
@@ -385,14 +578,14 @@ class TailCatPuzzleApp {
 
     // Smart magnetic depth assist so 2D screen dragging aligns 3D depth effortlessly
     const distToTargetRay = this.raycaster.ray.distanceToPoint(piece.targetPosition);
-    if (distToTargetRay < 0.65) {
+    if (distToTargetRay < 0.72) {
       const camDir = new THREE.Vector3();
       this.studio.camera.getWorldDirection(camDir);
       const targetPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
         camDir.negate(),
         piece.targetPosition
       );
-      this.dragPlane.constant = THREE.MathUtils.lerp(this.dragPlane.constant, targetPlane.constant, 0.28);
+      this.dragPlane.constant = THREE.MathUtils.lerp(this.dragPlane.constant, targetPlane.constant, 0.30);
     }
 
     if (this.raycaster.ray.intersectPlane(this.dragPlane, this.dragIntersect)) {
@@ -408,8 +601,12 @@ class TailCatPuzzleApp {
     }
 
     if (this.puzzle.trySnapPiece(piece, true)) {
+      if (this.activePointerId !== null && this.canvas.hasPointerCapture(this.activePointerId)) {
+        this.canvas.releasePointerCapture(this.activePointerId);
+      }
       this.activePointerId = null;
       this.dragAction = 'none';
+      this.dragMoved = false;
       this.studio.controls.enabled = true;
       return;
     }
@@ -418,16 +615,21 @@ class TailCatPuzzleApp {
 
   private beginRotateDrag(e: PointerEvent): void {
     this.activePointerId = e.pointerId;
+    this.activePointerIsTouch = e.pointerType === 'touch';
     this.dragAction = 'rotate_piece';
+    this.dragMoved = false;
+    this.dragStartX = e.clientX;
+    this.dragStartY = e.clientY;
     this.studio.controls.enabled = false;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
     this.canvas.setPointerCapture(e.pointerId);
   }
 
-  private stepRotate(axis: 'x' | 'y' | 'z', angle: number): void {
-    if (this.puzzle.rotateSelectedStep(axis, angle)) {
+  private stepCameraRotate(dir: 'yaw_left' | 'yaw_right' | 'pitch' | 'roll'): void {
+    if (this.puzzle.rotateSelectedCameraStep(dir, this.studio.camera)) {
       this.audio.play('rotate');
+      this.vibrate(10);
     }
   }
 
@@ -435,7 +637,41 @@ class TailCatPuzzleApp {
     this.manipMode = next;
     this.btnModeMove.classList.toggle('active', next === 'move');
     this.btnModeRotate.classList.toggle('active', next === 'rotate');
+    this.pieceControls.classList.toggle('rotate-active', next === 'rotate');
+    this.updateControlsHint();
     this.syncStateHandle();
+  }
+
+  private updateControlsHint(): void {
+    const isPlaying = this.mode === 'playing';
+    const hasSelection = Boolean(this.puzzle.selectedPiece);
+    const isRotateMode = isPlaying && hasSelection && this.manipMode === 'rotate';
+
+    this.rotateModeBadge.classList.toggle('hidden', !isRotateMode);
+    this.hudBottom.classList.toggle('piece-selected', isPlaying && hasSelection);
+
+    if (!isPlaying) return;
+
+    if (this.isTouchDevice) {
+      if (isRotateMode) {
+        this.controlsHint.textContent =
+          '画面ドラッグ: ピース自由回転 ／ 2本指ピンチ: 拡大縮小 ／ 「移動」で配置へ';
+      } else if (hasSelection) {
+        this.controlsHint.textContent =
+          'ピースドラッグ: 移動 ／ 「回転」や90°ボタンで向き調整 ／ 背景: 視点回転';
+      } else {
+        this.controlsHint.textContent =
+          '1本指ドラッグ: 360°視点 ／ 2本指: 拡大・移動 ／ ピースをタップして操作';
+      }
+    } else {
+      if (isRotateMode) {
+        this.controlsHint.textContent =
+          'ドラッグ: ピース自由回転 ／ Q・E・W・S・R: 90°回転 ／ 「移動」で配置へ';
+      } else {
+        this.controlsHint.textContent =
+          '背景ドラッグ: 360°視点 ／ ホイール: 拡大縮小 ／ 左ドラッグ: 移動 ／ 右ドラッグ: 回転';
+      }
+    }
   }
 
   private updateProximityFeedback(): void {
@@ -443,7 +679,7 @@ class TailCatPuzzleApp {
     if (hint === 'ready') {
       this.showToast('ぴったり！ 離すと吸着します', true, 1200);
     } else if (hint === 'near_pos') {
-      this.showToast('位置は近いよ！ ピースを回転してみよう', false, 1400);
+      this.showToast('位置は近いよ！ 「回転」で向きを合わせよう', false, 1400);
     }
   }
 
@@ -462,7 +698,11 @@ class TailCatPuzzleApp {
 
   private handlePieceSnapped(placed: number, total: number, pos: THREE.Vector3): void {
     this.audio.play('snap');
+    this.vibrate([12, 22, 16]);
     this.studio.emitSparkles(pos, 20, 1.5);
+    if (this.manipMode === 'rotate') {
+      this.setManipMode('move');
+    }
     this.updateHud();
     if (placed < total) {
       this.showToast(`カチッ！ ピース装着 (${placed} / ${total})`, true, 1300);
@@ -472,6 +712,7 @@ class TailCatPuzzleApp {
 
   private handleAllCompleted(): void {
     this.audio.play('complete');
+    this.vibrate([20, 30, 20, 30, 40]);
     const fy = this.puzzle.activeModel?.cameraFocusY ?? 0.78;
     this.studio.emitSparkles(new THREE.Vector3(0, fy + 0.15, 0), 46, 2.3);
     this.studio.emitSparkles(new THREE.Vector3(0.35, fy + 0.45, 0.25), 24, 1.8);
@@ -491,6 +732,7 @@ class TailCatPuzzleApp {
     this.mode = 'showcase';
     this.refVisible = false;
     this.uiHiddenInShowcase = false;
+    this.setManipMode('move');
     this.puzzle.showSeamlessShowcase();
     this.puzzle.setWindowGlowActive(true);
     this.studio.setCelebrationActive(true);
@@ -502,18 +744,27 @@ class TailCatPuzzleApp {
   }
 
   private handleSelectionChanged(pieceId: number | null): void {
+    if (pieceId === null && this.manipMode === 'rotate') {
+      this.setManipMode('move');
+    }
     if (this.mode === 'playing') {
       this.pieceControls.classList.toggle('hidden', pieceId === null);
     }
+    this.updateControlsHint();
     this.syncStateHandle();
   }
 
   public startGame(): void {
-    if (!this.ready) return;
+    if (this.btnStart.disabled) return;
     this.mode = 'playing';
     this.elapsedSeconds = 0;
     this.pendingShowcaseSwap = false;
     this.uiHiddenInShowcase = false;
+    this.activeTouches.clear();
+    this.activePointerId = null;
+    this.dragAction = 'none';
+    this.dragMoved = false;
+    this.studio.controls.enabled = true;
     this.setManipMode('move');
     this.studio.setCelebrationActive(false);
     this.puzzle.setWindowGlowActive(false);
@@ -562,6 +813,7 @@ class TailCatPuzzleApp {
     const total = Math.max(1, this.puzzle.pieces.length || 12);
     this.hudCount.textContent = `${placed} / ${total}`;
     this.progressFill.style.width = `${(placed / total) * 100}%`;
+    this.updateControlsHint();
   }
 
   private stepSimulation(dt: number): void {
